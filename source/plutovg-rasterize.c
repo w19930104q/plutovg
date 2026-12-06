@@ -258,6 +258,12 @@ static PVG_FT_Outline* ft_outline_convert(const plutovg_path_t* path, const plut
         return ft_outline_convert_stroke(path, matrix, stroke_data);
     }
 
+    plutovg_matrix_t identity;
+    if(matrix == NULL) {
+        plutovg_matrix_init_identity(&identity);
+        matrix = &identity;
+    }
+
     plutovg_path_iterator_t it;
     plutovg_path_iterator_init(&it, path);
 
@@ -299,13 +305,7 @@ static PVG_FT_Outline* ft_outline_convert_dash(const plutovg_path_t* path, const
 
 static PVG_FT_Outline* ft_outline_convert_stroke(const plutovg_path_t* path, const plutovg_matrix_t* matrix, const plutovg_stroke_data_t* stroke_data)
 {
-    double scale_x = sqrt(matrix->a * matrix->a + matrix->b * matrix->b);
-    double scale_y = sqrt(matrix->c * matrix->c + matrix->d * matrix->d);
-
-    double scale = hypot(scale_x, scale_y) / PLUTOVG_SQRT2;
-    double width = stroke_data->style.width * scale;
-
-    PVG_FT_Fixed ftWidth = (PVG_FT_Fixed)(width * 0.5 * (1 << 6));
+    PVG_FT_Fixed ftWidth = (PVG_FT_Fixed)(stroke_data->style.width * 0.5 * (1 << 6));
     PVG_FT_Fixed ftMiterLimit = (PVG_FT_Fixed)(stroke_data->style.miter_limit * (1 << 16));
 
     PVG_FT_Stroker_LineCap ftCap;
@@ -338,7 +338,7 @@ static PVG_FT_Outline* ft_outline_convert_stroke(const plutovg_path_t* path, con
     PVG_FT_Stroker_New(&stroker);
     PVG_FT_Stroker_Set(stroker, ftWidth, ftCap, ftJoin, ftMiterLimit);
 
-    PVG_FT_Outline* outline = ft_outline_convert_dash(path, matrix, &stroke_data->dash);
+    PVG_FT_Outline* outline = ft_outline_convert_dash(path, NULL, &stroke_data->dash);
     PVG_FT_Stroker_ParseOutline(stroker, outline);
 
     PVG_FT_UInt points;
@@ -350,6 +350,18 @@ static PVG_FT_Outline* ft_outline_convert_stroke(const plutovg_path_t* path, con
 
     PVG_FT_Stroker_Done(stroker);
     ft_outline_destroy(outline);
+
+    if(matrix) {
+        for(int i = 0; i < stroke_outline->n_points; i++) {
+            plutovg_point_t p;
+            p.x = stroke_outline->points[i].x / 64.f;
+            p.y = stroke_outline->points[i].y / 64.f;
+            plutovg_matrix_map_point(matrix, &p, &p);
+            stroke_outline->points[i].x = FT_COORD(p.x);
+            stroke_outline->points[i].y = FT_COORD(p.y);
+        }
+    }
+
     return stroke_outline;
 }
 

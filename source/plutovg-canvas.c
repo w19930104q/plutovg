@@ -510,7 +510,7 @@ bool plutovg_canvas_fill_contains(plutovg_canvas_t* canvas, float x, float y)
 
 bool plutovg_canvas_stroke_contains(plutovg_canvas_t* canvas, float x, float y)
 {
-    plutovg_rasterize(&canvas->fill_spans, canvas->path, &canvas->state->matrix, NULL, NULL, canvas->state->winding);
+    plutovg_rasterize(&canvas->fill_spans, canvas->path, &canvas->state->matrix, NULL, &canvas->state->stroke, PLUTOVG_FILL_RULE_NON_ZERO);
     return plutovg_span_buffer_contains(&canvas->fill_spans, x, y);
 }
 
